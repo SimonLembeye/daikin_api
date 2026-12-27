@@ -129,12 +129,18 @@ def read_database():
     return make_response(json_output, 200)
 
 
+def send_and_log(column, before, write, value):
+    """ Sends a command, then writes it down in the event list """
+    write(value)
+    historique.noter(column, before, value)
+
+
 @app.route("/startstopheater/<go>", methods=["GET"])
 def startstopheater(go):
     if go in ["TRUE", "True", "1", "ON", "on", "true"]:
-        framboise.set_heating(True)
+        send_and_log("chauffage", framboise.power_state, framboise.set_heating, True)
     elif go in ["FALSE", "False", "0", "OFF", "off", "false", "stanby", "Standby"]:
-        framboise.set_heating(False)
+        send_and_log("chauffage", framboise.power_state, framboise.set_heating, False)
     else:
         return "NOOOOOON PAS bien"
 
@@ -144,9 +150,9 @@ def startstopheater(go):
 @app.route("/startstoptank/<go>", methods=["GET"])
 def startstoptank(go):
     if go in ["TRUE", "True", "1", "ON", "on", "true"]:
-        framboise.set_tank_heating(True)
+        send_and_log("ballon_marche", framboise.tank_power_state, framboise.set_tank_heating, True)
     elif go in ["FALSE", "False", "0", "OFF", "off", "false", "stanby", "Standby"]:
-        framboise.set_tank_heating(False)
+        send_and_log("ballon_marche", framboise.tank_power_state, framboise.set_tank_heating, False)
     else:
         return "NOOOOOON PAS bien"
 
@@ -156,9 +162,9 @@ def startstoptank(go):
 @app.route("/startstoptankpowerfull/<go>", methods=["GET"])
 def startstoptankpowerfull(go):
     if go in ["TRUE", "True", "1", "ON", "on", "true"]:
-        framboise.set_tank_heating_powerfull(True)
+        send_and_log("puissant", framboise.tank_powerful_state, framboise.set_tank_heating_powerfull, True)
     elif go in ["FALSE", "False", "0", "OFF", "off", "false", "stanby", "Standby"]:
-        framboise.set_tank_heating_powerfull(False)
+        send_and_log("puissant", framboise.tank_powerful_state, framboise.set_tank_heating_powerfull, False)
     else:
         return "NOOOOOON PAS bien"
 
@@ -168,14 +174,14 @@ def startstoptankpowerfull(go):
 @app.route("/offset/<value>", methods=["GET"])
 def set_offset(value):
     val = float(value)
-    framboise.set_offset(val)
+    send_and_log("decalage", framboise.offset_value, framboise.set_offset, val)
     return f"Offset : {value}"
 
 
 @app.route("/tanktemperature/<temperature>", methods=["GET"])
 def set_tank_temperature(temperature):
     val = float(temperature)
-    framboise.set_tank_temperature(val)
+    send_and_log("consigne", framboise.tank_temperature_value, framboise.set_tank_temperature, val)
     return f"Tank Temperature Target : {temperature}"
 
 

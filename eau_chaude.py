@@ -23,6 +23,8 @@ import threading
 import time
 import urllib.request
 
+import historique
+
 # Le créneau de secours est à l'heure locale, le serveur peut être en UTC
 os.environ["TZ"] = "Europe/Paris"
 time.tzset()
@@ -159,12 +161,14 @@ def decision(etat, maintenant):
     return periode, consigne_choisie(etat, periode)
 
 
-def regler(pompe, consigne):
+def regler(pompe, consigne, auteur="pilotage automatique"):
     """Écrit la consigne si besoin et vérifie que la pompe l'a prise."""
-    if float(pompe.tank_temperature_value) != consigne:
+    avant = float(pompe.tank_temperature_value)
+    if avant != consigne:
         pompe.set_tank_temperature(consigne)
         if float(pompe.tank_temperature_value) != consigne:
             raise ValueError("consigne non prise en compte par la pompe")
+        historique.noter("consigne", avant, consigne, auteur=auteur)
     print(f"{time.strftime('%d/%m %H:%M')} consigne du ballon : {consigne} °C", flush=True)
 
 
@@ -184,19 +188,26 @@ def choisir_consigne(pompe, periode, valeur):
     """
     if periode not in CONSIGNES or not CONSIGNE_MIN <= valeur <= CONSIGNE_MAX:
         raise ValueError(f"La consigne doit être entre {CONSIGNE_MIN:g} et {CONSIGNE_MAX:g} °C.")
+    instant = time.time()
     with modifier_etat() as etat:
         choix = {p: consigne_choisie(etat, p) for p in CONSIGNES}
+        avant = choix[periode]
         choix[periode] = valeur
         if choix["basse"] > choix["haute"]:
             raise ValueError("La consigne du créneau doit être au moins égale à celle du reste du temps.")
         etat["consignes"] = choix
         if etat.get("actif") and etat.get("periode") == periode:
-            regler(pompe, valeur)
+            regler(pompe, valeur, auteur="appli")
             etat.update(consigne=valeur, consigne_envoyee=time.time())
+    if avant != valeur:
+        nom = {"haute": "pendant le créneau", "basse": "le reste du temps"}[periode]
+        texte = f"Consigne choisie {nom} : {avant:g} → {valeur:g} °C".replace(".", ",")
+        historique.noter(texte=texte, instant=instant)
 
 
 def activer(pompe):
     """Met le pilotage en marche. Si la pompe ne répond pas, l'erreur remonte et rien n'est activé."""
+    instant = time.time()
     with modifier_etat() as etat:
         if etat.get("actif"):
             return
@@ -204,6 +215,7 @@ def activer(pompe):
         avant = etat.pop("a_remettre", None) or float(pompe.tank_temperature_value)
         etat.update(actif=True, consigne_avant=avant, periode=None)
         appliquer(etat, pompe)
+    historique.noter(texte="Pilotage de l'eau chaude activé", instant=instant)
 
 
 def remettre(etat, pompe):
@@ -219,6 +231,7 @@ def desactiver(pompe):
     with modifier_etat() as etat:
         if not etat.get("actif"):
             return
+        historique.noter(texte="Pilotage de l'eau chaude désactivé")
         etat.update(actif=False, periode=None, a_remettre=etat["consigne_avant"])
         try:
             remettre(etat, pompe)

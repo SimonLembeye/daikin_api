@@ -3,7 +3,11 @@
 La collecte démarre toute seule avec l'appli web sous gunicorn (voir hello.py), sans cron. On peut
 aussi faire un relevé à la main : `python3 historique.py`. Lecture seule côté pompe.
 
-Deux sources, car elles n'ont pas la même profondeur :
+Les commandes envoyées par l'appli sont notées au moment où elles partent (table `evenements`) : entre
+deux relevés, plusieurs changements de suite passeraient sinon inaperçus. Les relevés complètent la
+liste avec les changements faits ailleurs, par exemple sur la télécommande de la pompe.
+
+Deux sources de mesures, car elles n'ont pas la même profondeur :
   - `mesures` : températures, consignes et états au moment du passage. L'historique commence au
     premier lancement ;
   - `consommations` : compteurs tenus par la pompe elle-même (par 2 h, par jour, par mois). Elle
@@ -43,6 +47,12 @@ CREATE TABLE IF NOT EXISTS consommations (
     debut TEXT NOT NULL,          -- heure locale, AAAA-MM-JJTHH
     kwh REAL NOT NULL,
     PRIMARY KEY (poste, pas, debut)
+);
+CREATE TABLE IF NOT EXISTS evenements (
+    instant REAL NOT NULL,        -- secondes Unix, au moment de la commande
+    colonne TEXT,                 -- colonne de mesures concernée ; NULL : événement décrit par texte
+    avant REAL, apres REAL, texte TEXT,
+    auteur TEXT NOT NULL          -- appli ou pilotage automatique
 );
 """
 # colonne -> clé dans /data
@@ -146,6 +156,25 @@ def _enregistrer(base, instant, lire):
             )
 
 
+def noter(colonne=None, avant=None, apres=None, texte=None, auteur="appli", instant=None):
+    """Note une commande envoyée à la pompe. Ne fait jamais échouer la commande elle-même."""
+    # Comme les relevés, seulement sur le serveur ; et une commande qui ne change rien n'est pas notée
+    if _collecte["pid"] != os.getpid() or (colonne and avant == apres):
+        return
+    try:
+        base = ouvrir()
+        try:
+            with base:
+                base.execute(
+                    "INSERT INTO evenements VALUES (?, ?, ?, ?, ?, ?)",
+                    (instant or time.time(), colonne, avant, apres, texte, auteur),
+                )
+        finally:
+            base.close()
+    except (sqlite3.Error, OSError) as erreur:
+        print(f"{time.strftime('%d/%m %H:%M')} événement non noté : {erreur!r}", flush=True)
+
+
 _collecte = {"pid": None}
 
 
@@ -200,8 +229,11 @@ FINESSE = {
 }
 
 
-def journal(lignes):
-    """Changements d'état et de réglage, le plus récent en premier."""
+def journal(lignes, commandes=()):
+    """Changements d'état et de réglage, le plus récent en premier.
+
+    `lignes` : les relevés ; `commandes` : ce que l'appli a noté en l'envoyant.
+    """
     libelles = {
         "joignable": ("Pompe injoignable", "Pompe de nouveau joignable"),
         "chauffage": ("Chauffage arrêté", "Chauffage démarré"),
@@ -210,24 +242,41 @@ def journal(lignes):
         "erreur": ("Fin de l'erreur", "Erreur signalée par la pompe"),
     }
     nombre = lambda v: f"{v:g}".replace(".", ",")
+
+    def decrire(colonne, avant, valeur):
+        if colonne in libelles:
+            return libelles[colonne][int(valeur)]
+        if colonne == "alertes":
+            return f"Alerte : {valeur}" if valeur else "Fin de l'alerte"
+        nom, unite = ("Consigne du ballon", " °C") if colonne == "consigne" else ("Décalage du chauffage", "")
+        return f"{nom} : {nombre(avant)} → {nombre(valeur)}{unite}"
+
+    def deja_note(colonne, valeur, instant):
+        # Un relevé porte l'heure de son créneau de 5 min mais peut être lu plus tard (démarrage de
+        # l'appli) : il montre alors une commande notée juste après son heure
+        return any(
+            c["colonne"] == colonne and c["apres"] == valeur and instant <= c["instant"] < instant + PAS
+            for c in commandes
+        )
+
     evenements, connu = [], {}
-    for ligne in lignes:
+    for ligne in sorted([*lignes, *commandes], key=lambda x: x["instant"]):
+        if "auteur" in ligne.keys():
+            texte = ligne["texte"]
+            if ligne["colonne"]:
+                texte = decrire(ligne["colonne"], ligne["avant"], ligne["apres"])
+                connu[ligne["colonne"]] = ligne["apres"]
+            evenements.append({"instant": ligne["instant"], "texte": f"{texte} ({ligne['auteur']})"})
+            continue
         for colonne in (*libelles, "consigne", "decalage", "alertes"):
             valeur = ligne[colonne]
             if valeur is None:
                 continue
             avant = connu.get(colonne)
             connu[colonne] = valeur
-            if avant is None or avant == valeur:
+            if avant is None or avant == valeur or deja_note(colonne, valeur, ligne["instant"]):
                 continue
-            if colonne in libelles:
-                texte = libelles[colonne][valeur]
-            elif colonne == "alertes":
-                texte = f"Alerte : {valeur}" if valeur else "Fin de l'alerte"
-            else:
-                nom, unite = ("Consigne du ballon", " °C") if colonne == "consigne" else ("Décalage du chauffage", "")
-                texte = f"{nom} : {nombre(avant)} → {nombre(valeur)}{unite}"
-            evenements.append({"instant": ligne["instant"], "texte": texte})
+            evenements.append({"instant": ligne["instant"], "texte": decrire(colonne, avant, valeur)})
     return evenements[::-1]
 
 
@@ -254,6 +303,10 @@ def consulter(periode, recul):
         " WHERE instant < ? AND joignable = 1) AND instant < ? ORDER BY instant",
         (d, f),
     ).fetchall()
+    commandes = base.execute(
+        "SELECT * FROM evenements WHERE instant >= ? AND instant < ? ORDER BY instant",
+        (lignes[0]["instant"] if lignes else d, f),
+    ).fetchall()
     conso = {}
     if pas:
         for ligne in base.execute(
@@ -270,7 +323,7 @@ def consulter(periode, recul):
         "finesse": finesse,
         "points": [dict(p) for p in points],
         "bilan": dict(bilan) if bilan["n"] else None,
-        "journal": [e for e in journal(lignes) if e["instant"] >= d][:200],
+        "journal": [e for e in journal(lignes, commandes) if e["instant"] >= d][:200],
         "pas": pas,
         "consommations": [{"debut": c, **v} for c, v in conso.items()],
         "premiere": mesures["a"],
