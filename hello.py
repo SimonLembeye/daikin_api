@@ -85,6 +85,12 @@ def piloter_eau_chaude(action):
         eau_chaude.activer(framboise)
     elif action == "desactiver":
         eau_chaude.desactiver(framboise)
+    elif action == "consigne":
+        try:
+            valeur = float(request.form.get("valeur", ""))
+            eau_chaude.choisir_consigne(framboise, request.form.get("periode"), valeur)
+        except ValueError as error:
+            return make_response(jsonify({"error": str(error)}), 400)
     else:
         return make_response(jsonify({"error": "action inconnue"}), 404)
     return make_response(jsonify({"actif": eau_chaude.resume()["actif"]}), 200)

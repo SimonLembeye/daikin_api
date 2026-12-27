@@ -37,8 +37,9 @@ ETAT = os.environ.get(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "eau_chaude_etat.json"),
 )
 
-CONSIGNE_HAUTE = 54.0  # °C, pendant le créneau le plus doux
-CONSIGNE_BASSE = 45.0  # °C, le reste du temps
+# Consignes de départ, en °C ; celles choisies sur la page « Eau chaude » sont gardées dans l'état
+CONSIGNES = {"haute": 54.0, "basse": 45.0}  # pendant le créneau le plus doux / le reste du temps
+CONSIGNE_MIN, CONSIGNE_MAX = 30.0, 60.0
 HYSTERESIS = 5.0  # °C, valeur supposée : sert à l'affichage, le vrai réglage est sur la pompe
 DUREE = 3  # heures
 PREMIERE_HEURE, DERNIERE_HEURE = 9, 20  # le créneau reste entre 9 h et 20 h
@@ -133,8 +134,10 @@ def resume():
         "temperature": etat["temperature"] if a_jour else None,
         "meteo_recue": texte(etat["meteo_recue"], "%d/%m à %H:%M") if a_jour else None,
         "apercu": etat.get("meteo_recue") != deja_recue,
-        "haute": CONSIGNE_HAUTE,
-        "basse": CONSIGNE_BASSE,
+        "haute": consigne_choisie(etat, "haute"),
+        "basse": consigne_choisie(etat, "basse"),
+        "mini": CONSIGNE_MIN,
+        "maxi": CONSIGNE_MAX,
         "hysteresis": HYSTERESIS,
         "actif": etat.get("actif", False),
         "avant": etat.get("consigne_avant"),
@@ -145,12 +148,15 @@ def resume():
     }
 
 
+def consigne_choisie(etat, periode):
+    return etat.get("consignes", {}).get(periode, CONSIGNES[periode])
+
+
 def decision(etat, maintenant):
     """Renvoie la période en cours et la consigne qui lui correspond."""
     debut, fin = creneau_du_jour(etat, maintenant)
-    if debut <= maintenant < fin:
-        return "haute", CONSIGNE_HAUTE
-    return "basse", CONSIGNE_BASSE
+    periode = "haute" if debut <= maintenant < fin else "basse"
+    return periode, consigne_choisie(etat, periode)
 
 
 def regler(pompe, consigne):
@@ -168,6 +174,25 @@ def appliquer(etat, pompe):
     if etat.get("periode") != periode:
         regler(pompe, consigne)
         etat.update(periode=periode, consigne=consigne, consigne_envoyee=maintenant)
+
+
+def choisir_consigne(pompe, periode, valeur):
+    """Garde la consigne choisie pour une période, jusqu'au prochain changement.
+
+    Si le pilotage est en marche et que cette période est en cours, la pompe est réglée tout de suite.
+    Si elle ne répond pas, l'erreur remonte et l'ancien choix est conservé.
+    """
+    if periode not in CONSIGNES or not CONSIGNE_MIN <= valeur <= CONSIGNE_MAX:
+        raise ValueError(f"La consigne doit être entre {CONSIGNE_MIN:g} et {CONSIGNE_MAX:g} °C.")
+    with modifier_etat() as etat:
+        choix = {p: consigne_choisie(etat, p) for p in CONSIGNES}
+        choix[periode] = valeur
+        if choix["basse"] > choix["haute"]:
+            raise ValueError("La consigne du créneau doit être au moins égale à celle du reste du temps.")
+        etat["consignes"] = choix
+        if etat.get("actif") and etat.get("periode") == periode:
+            regler(pompe, valeur)
+            etat.update(consigne=valeur, consigne_envoyee=time.time())
 
 
 def activer(pompe):

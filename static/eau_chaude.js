@@ -62,19 +62,37 @@ if (box) {
 
 const pilotError = document.getElementById("pilot-error");
 
+// Envoie une demande au serveur, puis recharge la page pour montrer le nouvel état
+const send = async (action, values = {}) => {
+    const buttons = document.querySelectorAll("button");
+    pilotError.hidden = true;
+    buttons.forEach((button) => button.disabled = true);
+    let message = "La demande n'a pas pu être confirmée. Rechargez la page pour vérifier l'état.";
+    try {
+        const response = await fetch("/eau-chaude/" + action, {method: "POST", body: new URLSearchParams(values)});
+        if (response.status === 400) message = (await response.json()).error;
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        location.reload();
+    } catch (error) {
+        console.log(error);
+        pilotError.textContent = message;
+        pilotError.hidden = false;
+        pilotError.scrollIntoView({block: "center"});
+        buttons.forEach((button) => button.disabled = false);
+    }
+};
+
 document.querySelectorAll("[data-action]").forEach((button) => {
-    button.onclick = async () => {
-        pilotError.hidden = true;
-        button.disabled = true;
-        try {
-            const response = await fetch("/eau-chaude/" + button.dataset.action, {method: "POST"});
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            location.reload();
-        } catch (error) {
-            console.log(error);
-            pilotError.textContent = "La demande n'a pas pu être confirmée. Rechargez la page pour vérifier l'état.";
-            pilotError.hidden = false;
-            button.disabled = false;
-        }
+    button.onclick = () => send(button.dataset.action);
+});
+
+document.querySelectorAll("[data-periode]").forEach((form) => {
+    const input = form.querySelector("input");
+    form.querySelectorAll("[data-step]").forEach((button) => {
+        button.onclick = () => button.dataset.step > 0 ? input.stepUp() : input.stepDown();
+    });
+    form.onsubmit = (event) => {
+        event.preventDefault();
+        send("consigne", {periode: form.dataset.periode, valeur: input.value});
     };
 });

@@ -66,11 +66,31 @@
             <h2>Pendant le créneau</h2>
             <p class="reading">{{ temp(r.haute) }}</p>
             <p class="caption">La pompe chauffe si le ballon est sous {{ temp(r.haute - r.hysteresis) }}</p>
+            <div class="setting">
+                <label for="consigne-haute">Consigne (°C)</label>
+                <form class="stepper" data-periode="haute">
+                    <button type="button" class="step" data-step="-1" aria-label="Diminuer">−</button>
+                    <input type="number" id="consigne-haute" min="{{ r.mini | int }}" max="{{ r.maxi | int }}" step="1" required
+                           value="{{ '%g' % r.haute }}">
+                    <button type="button" class="step" data-step="1" aria-label="Augmenter">+</button>
+                    <button type="submit" class="btn">Appliquer</button>
+                </form>
+            </div>
         </section>
         <section class="card">
             <h2>Le reste du temps</h2>
             <p class="reading">{{ temp(r.basse) }}</p>
             <p class="caption">La pompe chauffe si le ballon est sous {{ temp(r.basse - r.hysteresis) }}</p>
+            <div class="setting">
+                <label for="consigne-basse">Consigne (°C)</label>
+                <form class="stepper" data-periode="basse">
+                    <button type="button" class="step" data-step="-1" aria-label="Diminuer">−</button>
+                    <input type="number" id="consigne-basse" min="{{ r.mini | int }}" max="{{ r.maxi | int }}" step="1" required
+                           value="{{ '%g' % r.basse }}">
+                    <button type="button" class="step" data-step="1" aria-label="Augmenter">+</button>
+                    <button type="submit" class="btn">Appliquer</button>
+                </form>
+            </div>
         </section>
     </div>
 
