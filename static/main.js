@@ -1,121 +1,34 @@
-document.addEventListener("DOMContentLoaded", function (event) {
-    fetchData();
-    switchButtons();
-    console.log(document.getElementById("tank-power-state").textContent === "True");
+const errorBox = document.getElementById("command-error");
+const buttons = document.querySelectorAll("button");
+const offsetInput = document.getElementById("set-offset-value");
+
+// Sends a command to the heat pump, then reloads the page to show its new state
+const sendCommand = async (url) => {
+    errorBox.hidden = true;
+    buttons.forEach((button) => button.disabled = true);
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        location.reload();
+    } catch (error) {
+        console.log(error);
+        errorBox.textContent = "La commande n'a pas pu être confirmée. Rechargez la page pour vérifier l'état.";
+        errorBox.hidden = false;
+        buttons.forEach((button) => button.disabled = false);
+    }
+};
+
+document.querySelectorAll("[data-command]").forEach((button) => {
+    button.onclick = () => sendCommand(button.dataset.command);
 });
 
-const fetchData = () => {
-    axios.get('/data')
-        .then(function (response) {
-            console.log(response);
-        })
-        .catch(function (error) {
-            console.log(error);
-        })
-}
+document.querySelectorAll("[data-step]").forEach((button) => {
+    button.onclick = () => button.dataset.step > 0 ? offsetInput.stepUp() : offsetInput.stepDown();
+});
 
-const switchButtons = () => {
-    if (document.getElementById("tank-power-state").textContent === "True") {
-        document.getElementById("start-tank-btn").style.display = 'none';
-        document.getElementById("stop-tank-btn").style.display = 'block';
-    } else {
-        document.getElementById("start-tank-btn").style.display = 'block';
-        document.getElementById("stop-tank-btn").style.display = 'none';
-    }
-
-    if (document.getElementById("tank-powerfull-state").textContent === "True") {
-        document.getElementById("start-tank-powerfull-btn").style.display = 'none';
-        document.getElementById("stop-tank-powerfull-btn").style.display = 'block';
-    } else {
-        document.getElementById("start-tank-powerfull-btn").style.display = 'block';
-        document.getElementById("stop-tank-powerfull-btn").style.display = 'none';
-    }
-
-    if (document.getElementById("heater-state").textContent === "True") {
-        document.getElementById("start-heater-btn").style.display = 'none';
-        document.getElementById("stop-heater-btn").style.display = 'block';
-    } else {
-        document.getElementById("start-heater-btn").style.display = 'block';
-        document.getElementById("stop-heater-btn").style.display = 'none';
-    }
-
-}
-
-document.getElementById("stop-tank-btn").onclick = () => {
-    axios.get('/startstoptank/false')
-        .then(function (response) {
-            console.log(response);
-            location.reload();
-        })
-        .catch(function (error) {
-            console.log(error);
-        })
-}
-
-document.getElementById("start-tank-btn").onclick = () => {
-    axios.get('/startstoptank/true')
-        .then(function (response) {
-            console.log(response);
-            location.reload();
-        })
-        .catch(function (error) {
-            console.log(error);
-        })
-}
-
-
-document.getElementById("stop-tank-powerfull-btn").onclick = () => {
-    axios.get('/startstoptankpowerfull/false')
-        .then(function (response) {
-            console.log(response);
-            location.reload();
-        })
-        .catch(function (error) {
-            console.log(error);
-        })
-}
-
-document.getElementById("start-tank-powerfull-btn").onclick = () => {
-    axios.get('/startstoptankpowerfull/true')
-        .then(function (response) {
-            console.log(response);
-            location.reload();
-        })
-        .catch(function (error) {
-            console.log(error);
-        })
-}
-
-document.getElementById("stop-heater-btn").onclick = () => {
-    axios.get('/startstopheater/false')
-        .then(function (response) {
-            console.log(response);
-            location.reload();
-        })
-        .catch(function (error) {
-            console.log(error);
-        })
-}
-
-document.getElementById("start-heater-btn").onclick = () => {
-    axios.get('/startstopheater/true')
-        .then(function (response) {
-            console.log(response);
-            location.reload();
-        })
-        .catch(function (error) {
-            console.log(error);
-        })
-}
-
-document.getElementById("set-offset-btn").onclick = () => {
-    let offsetValue = document.getElementById("set-offset-value").value;
-    axios.get('/offset/' + offsetValue)
-        .then(function (response) {
-            console.log(response);
-            location.reload();
-        })
-        .catch(function (error) {
-            console.log(error);
-        })
-}
+document.getElementById("offset-form").onsubmit = (event) => {
+    event.preventDefault();
+    sendCommand("/offset/" + offsetInput.value);
+};

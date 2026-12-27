@@ -1,9 +1,245 @@
-h1 {
-    color: red;
-    font-size: 25px;
+:root {
+    --daikin: #0097e0;
+    --daikin-dark: #0070ad;
+    --daikin-pale: #e3f4fd;
+    --ink: #12303f;
+    --ink-soft: #4d6673;
+    --line: #d3e2ea;
+    --danger: #b3261e;
 }
 
-.btn {
-    max-width: 250px;
-    margin: 10px 0;
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #f3f8fb;
+    color: var(--ink);
+    font: 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+h1, h2, p {
+    margin: 0;
+}
+
+.page {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+
+/* ---------- Banner ---------- */
+
+.banner {
+    background: var(--daikin);
+    color: white;
+    padding: 28px 0;
+}
+
+.banner-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.banner h1, .outdoor strong {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.banner p {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.outdoor {
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* ---------- Content ---------- */
+
+main {
+    padding-top: 20px !important;
+    padding-bottom: 32px !important;
+}
+
+.notice {
+    margin-bottom: 16px;
+    color: var(--ink-soft);
+}
+
+.notice-error {
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: #fdecea;
+    color: var(--danger);
+    font-weight: 700;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 20px;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: white;
+}
+
+.card > .btn {
+    margin-top: 20px;
+}
+
+.card-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+h2 {
+    font-size: 20px;
+}
+
+.state {
+    padding: 3px 12px;
+    border-radius: 99px;
+    background: #e9eef1;
+    color: var(--ink-soft);
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.state-on {
+    background: var(--daikin-pale);
+    color: #00598a;
+}
+
+.reading {
+    margin-top: 16px;
+    color: var(--daikin-dark);
+    font-size: 52px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.caption {
+    color: var(--ink-soft);
+}
+
+.setting {
+    flex: 1;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+}
+
+.setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.setting-row > span {
+    line-height: 44px;
+}
+
+.stepper {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.stepper .btn {
+    flex: 1;
+}
+
+.stepper input {
+    width: 64px;
+    height: 44px;
+    border: 1px solid #7f98a5;
+    border-radius: 8px;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    text-align: center;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.stepper input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn, .step {
+    min-height: 44px;
+    padding: 9px 18px;
+    border: 1px solid var(--daikin-dark);
+    border-radius: 8px;
+    background: var(--daikin-dark);
+    color: white;
+    font: inherit;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.btn:hover {
+    background: #00598a;
+}
+
+.step, .btn-light {
+    background: white;
+    color: var(--daikin-dark);
+}
+
+.step {
+    width: 44px;
+    padding: 0;
+    font-size: 22px;
+}
+
+.step:hover, .btn-light:hover {
+    background: var(--daikin-pale);
+}
+
+.btn-stop {
+    border-color: var(--danger);
+    background: white;
+    color: var(--danger);
+}
+
+.btn-stop:hover {
+    background: #fdecea;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: wait;
+}
+
+:focus-visible {
+    outline: 3px solid var(--daikin);
+    outline-offset: 2px;
+}
+
+footer {
+    margin-top: 24px;
+    color: var(--ink-soft);
+    font-size: 14px;
 }
