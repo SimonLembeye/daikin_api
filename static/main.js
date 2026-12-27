@@ -1,6 +1,5 @@
 const errorBox = document.getElementById("command-error");
 const buttons = document.querySelectorAll("button");
-const offsetInput = document.getElementById("set-offset-value");
 
 // Sends a command to the heat pump, then reloads the page to show its new state
 const sendCommand = async (url) => {
@@ -24,11 +23,14 @@ document.querySelectorAll("[data-command]").forEach((button) => {
     button.onclick = () => sendCommand(button.dataset.command);
 });
 
-document.querySelectorAll("[data-step]").forEach((button) => {
-    button.onclick = () => button.dataset.step > 0 ? offsetInput.stepUp() : offsetInput.stepDown();
+// Settings: − and + change the value, "Appliquer" sends it
+document.querySelectorAll("[data-setting]").forEach((form) => {
+    const input = form.querySelector("input");
+    form.querySelectorAll("[data-step]").forEach((button) => {
+        button.onclick = () => button.dataset.step > 0 ? input.stepUp() : input.stepDown();
+    });
+    form.onsubmit = (event) => {
+        event.preventDefault();
+        sendCommand(form.dataset.setting + input.value);
+    };
 });
-
-document.getElementById("offset-form").onsubmit = (event) => {
-    event.preventDefault();
-    sendCommand("/offset/" + offsetInput.value);
-};

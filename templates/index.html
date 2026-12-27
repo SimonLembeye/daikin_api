@@ -44,7 +44,7 @@
 
             <div class="setting">
                 <label for="set-offset-value">Décalage de la température d'eau</label>
-                <form class="stepper" id="offset-form">
+                <form class="stepper" data-setting="/offset/">
                     <button type="button" class="step" data-step="-1" aria-label="Diminuer">−</button>
                     <input type="number" id="set-offset-value" min="-10" max="10" step="1" required
                            value="{{ '%g' % offset_leaving_temperature }}">
@@ -68,7 +68,18 @@
             <p class="reading">{{ temp(tank_temperature) }}</p>
             <p class="caption">Température du ballon, pour une consigne de {{ temp(tank_temperature_target) }}</p>
 
-            <div class="setting setting-row">
+            <div class="setting">
+                <label for="set-tank-temperature">Consigne du ballon (°C)</label>
+                <form class="stepper" data-setting="/tanktemperature/">
+                    <button type="button" class="step" data-step="-1" aria-label="Diminuer">−</button>
+                    <input type="number" id="set-tank-temperature" min="30" max="60" step="1" required
+                           value="{{ '%g' % tank_temperature_target }}">
+                    <button type="button" class="step" data-step="1" aria-label="Augmenter">+</button>
+                    <button type="submit" class="btn">Appliquer</button>
+                </form>
+            </div>
+
+            <div class="setting-row">
                 <span>Mode puissant : <strong>{{ "en marche" if tank_powerful_state else "arrêté" }}</strong></span>
                 {% if tank_powerful_state %}
                 <button class="btn btn-stop" data-command="/startstoptankpowerfull/false">Arrêter</button>

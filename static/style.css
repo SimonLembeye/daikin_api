@@ -148,12 +148,9 @@ h2 {
 .setting-row {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     gap: 12px;
-}
-
-.setting-row > span {
-    line-height: 44px;
+    margin-top: 20px;
 }
 
 .stepper {
