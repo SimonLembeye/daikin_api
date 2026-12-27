@@ -34,7 +34,7 @@
             <span class="state {{ 'state-on' if r.actif }}">{{ "En marche" if r.actif else "Arrêté" }}</span>
         </div>
         {% if r.actif %}
-        <p class="caption">La consigne du ballon change toute seule selon la météo. À l'arrêt, elle revient à {{ temp(r.avant) }}.</p>
+        <p class="caption">La consigne du ballon change toute seule selon la météo. Si vous désactivez le pilotage, le ballon reprend la consigne que vous aviez réglée vous-même.</p>
         <button class="btn btn-stop" data-action="desactiver">Désactiver</button>
         {% else %}
         <p class="caption">{% if r.a_remettre %}La pompe ne répond pas : la consigne de {{ temp(r.a_remettre) }} sera remise dès que possible.{% else %}Aucune consigne n'est envoyée à la pompe. La courbe montre le créneau qui serait choisi.{% endif %}</p>
