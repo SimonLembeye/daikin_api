@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <title>Framboise – Historique</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0097e0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+<header class="banner">
+    <div class="page banner-content banner-wrap">
+        <div>
+            <h1>Historique</h1>
+            <p id="last">Pompe à chaleur Daikin Altherma</p>
+        </div>
+    </div>
+</header>
+
+<main class="page">
+    <p class="notice"><a href="{{ url_for('index') }}">← Retour à la pompe à chaleur</a></p>
+    <p class="notice notice-error" id="history-error" role="alert" hidden></p>
+
+    <div class="period-bar">
+        <div class="period-choice" role="group" aria-label="Période affichée">
+            <button class="btn btn-light" data-period="heure">Heure</button>
+            <button class="btn btn-light" data-period="jour">Jour</button>
+            <button class="btn btn-light" data-period="semaine">Semaine</button>
+            <button class="btn btn-light" data-period="mois">Mois</button>
+            <button class="btn btn-light" data-period="annee">Année</button>
+        </div>
+        <div class="period-move">
+            <button class="step" id="previous" aria-label="Période précédente">‹</button>
+            <strong id="period-title"></strong>
+            <button class="step" id="next" aria-label="Période suivante">›</button>
+        </div>
+    </div>
+
+    <section class="card">
+        <h2>Températures</h2>
+        <div class="legend" id="temperature-legend"></div>
+        <div class="chart" id="temperature-chart"></div>
+    </section>
+
+    <section class="card cards-after" id="energy-card">
+        <h2>Électricité consommée</h2>
+        <p class="caption" id="energy-total"></p>
+        <div class="legend" id="energy-legend"></div>
+        <div class="chart" id="energy-chart"></div>
+        <p class="caption">Compteurs de la pompe, au kWh près. Celui du chauffage paraît anormalement bas : à comparer au compteur électrique.</p>
+    </section>
+
+    <div class="cards cards-after">
+        <section class="card">
+            <h2>Minimum, moyenne, maximum</h2>
+            <table id="summary"></table>
+        </section>
+        <section class="card">
+            <h2>Événements</h2>
+            <ul class="events" id="events"></ul>
+        </section>
+    </div>
+
+    <footer>Une mesure toutes les 5 minutes. <a href="{{ url_for('export_historique') }}">Télécharger toutes les mesures (Excel)</a></footer>
+</main>
+
+<script src="{{ url_for('static', filename='historique.js') }}"></script>
+</body>
+
+</html>

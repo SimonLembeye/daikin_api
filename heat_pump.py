@@ -107,6 +107,21 @@ class DaikinAltherma:
         )
 
     @property
+    def alerts(self) -> list:
+        """ Returns the warnings and emergencies in progress """
+        names = {
+            "1/UnitStatus/WarningState": "avertissement chauffage",
+            "1/UnitStatus/EmergencyState": "urgence chauffage",
+            "2/UnitStatus/WarningState": "avertissement ballon",
+            "2/UnitStatus/EmergencyState": "urgence ballon",
+        }
+        return [
+            name
+            for item, name in names.items()
+            if self._requestValueHP(f"{item}/la", "m2m:rsp/pc/m2m:cin/con") == 1
+        ]
+
+    @property
     def indoor_temperature(self) -> float:
         """ Returns the indoor temperature, in °C """
         return self._requestValueHP(

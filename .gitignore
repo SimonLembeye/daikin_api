@@ -1,0 +1,3 @@
+__pycache__/
+*.db
+eau_chaude_etat.json*

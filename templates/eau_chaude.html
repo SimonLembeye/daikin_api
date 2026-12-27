@@ -1,0 +1,88 @@
+{% macro temp(value) %}{% if value is number %}{{ ("%g" % value) | replace(".", ",") }} °C{% else %}–{% endif %}{% endmacro %}
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <title>Framboise – Eau chaude et météo</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0097e0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+<header class="banner">
+    <div class="page banner-content banner-wrap">
+        <div>
+            <h1>Eau chaude</h1>
+            <p>Saint-Georges-de-Commiers, le {{ r.jour }}</p>
+        </div>
+        <div class="outdoor">
+            <strong>{{ r.creneau }}</strong>
+            <p>{{ "chauffe prévue" if r.actif else "meilleur créneau" }}</p>
+        </div>
+    </div>
+</header>
+
+<main class="page">
+    <p class="notice"><a href="{{ url_for('index') }}">← Retour à la pompe à chaleur</a></p>
+    <p class="notice notice-error" id="pilot-error" role="alert" hidden></p>
+
+    <section class="card pilot">
+        <div class="card-title">
+            <h2>Pilotage automatique</h2>
+            <span class="state {{ 'state-on' if r.actif }}">{{ "En marche" if r.actif else "Arrêté" }}</span>
+        </div>
+        {% if r.actif %}
+        <p class="caption">La consigne du ballon change toute seule selon la météo. À l'arrêt, elle revient à {{ temp(r.avant) }}.</p>
+        <button class="btn btn-stop" data-action="desactiver">Désactiver</button>
+        {% else %}
+        <p class="caption">{% if r.a_remettre %}La pompe ne répond pas : la consigne de {{ temp(r.a_remettre) }} sera remise dès que possible.{% else %}Aucune consigne n'est envoyée à la pompe. La courbe montre le créneau qui serait choisi.{% endif %}</p>
+        <button class="btn" data-action="activer">Activer</button>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>Température extérieure prévue</h2>
+        {% if r.points %}
+        <p class="caption">En bleu, les heures les plus douces : {{ temp(r.temperature) }} en moyenne</p>
+        <div class="chart" id="chart" role="img" aria-label="Courbe des températures prévues, créneau de chauffe {{ r.creneau }}"></div>
+        <details>
+            <summary>Voir les valeurs heure par heure</summary>
+            <table>
+                <tr><th>Heure</th><th>Température</th><th>Chauffe</th></tr>
+                {% for p in r.points %}
+                <tr><td>{{ p.heure | int }} h</td><td>{{ temp(p.temperature) }}</td><td>{{ "oui" if r.debut <= p.heure < r.fin }}</td></tr>
+                {% endfor %}
+            </table>
+        </details>
+        {% else %}
+        <p class="notice notice-error">Météo indisponible. Créneau de secours : {{ r.creneau }}.</p>
+        {% endif %}
+    </section>
+
+    <div class="cards cards-after">
+        <section class="card">
+            <h2>Pendant le créneau</h2>
+            <p class="reading">{{ temp(r.haute) }}</p>
+            <p class="caption">La pompe chauffe si le ballon est sous {{ temp(r.haute - r.hysteresis) }}</p>
+        </section>
+        <section class="card">
+            <h2>Le reste du temps</h2>
+            <p class="reading">{{ temp(r.basse) }}</p>
+            <p class="caption">La pompe chauffe si le ballon est sous {{ temp(r.basse - r.hysteresis) }}</p>
+        </section>
+    </div>
+
+    <footer>
+        {% if r.points %}Météo Open-Meteo, {{ "lue à l'instant" if r.apercu else "reçue le " + r.meteo_recue }}.{% endif %}
+        {% if r.consigne_envoyee %}Dernière consigne envoyée : {{ temp(r.consigne) }}, le {{ r.consigne_envoyee }}.{% endif %}
+        Hystérésis supposée : {{ temp(r.hysteresis) }}.
+    </footer>
+</main>
+
+<script>const RESUME = {{ r | tojson }};</script>
+<script src="{{ url_for('static', filename='eau_chaude.js') }}"></script>
+</body>
+
+</html>
