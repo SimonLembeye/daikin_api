@@ -1,5 +1,5 @@
-from flask import Flask, render_template, jsonify, make_response
-from heat_pump import DaikinAltherma
+from flask import Flask, render_template, jsonify, make_response, request
+from heat_pump import DaikinAltherma, HeatPumpUnavailable
 from helpers_db import query_db
 import json
 
@@ -9,6 +9,13 @@ app = Flask(__name__, static_folder="static", template_folder="templates")
 
 
 app = Flask(__name__)
+
+
+@app.errorhandler(HeatPumpUnavailable)
+def heat_pump_unavailable(error):
+    if request.path == "/":
+        return render_template("unavailable.html"), 503
+    return make_response(jsonify({"error": str(error)}), 503)
 
 
 @app.route("/")

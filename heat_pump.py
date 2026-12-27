@@ -1,17 +1,64 @@
 import json
+import threading
 import uuid
-from websocket import create_connection
+from websocket import create_connection, WebSocketException
 import dpath.util
+
+
+class HeatPumpUnavailable(Exception):
+    """ The heat pump does not answer, even after a reconnection """
 
 
 class DaikinAltherma:
     UserAgent = "python-daikin-altherma"
+    # Seconds to wait for the adapter. Two attempts must stay below the 30 s
+    # after which gunicorn kills a worker.
+    TIMEOUT = 5
+    ATTEMPTS = 2
 
     def __init__(self, adapter_ip: str, name: str):
         self.adapter_ip = adapter_ip
-        self.ws = create_connection(f"ws://{self.adapter_ip}/mca")
+        # Opened on first use, and again after each failure: the app can start
+        # and keep running while the heat pump is unreachable.
+        self.ws = None
+        self.lock = threading.Lock()
         self.name = name
         print(f"{name} ")
+
+    def _disconnect(self):
+        if self.ws is not None:
+            try:
+                self.ws.shutdown()
+            except (WebSocketException, OSError):
+                pass
+            self.ws = None
+
+    def _exchange(self, js_request: dict) -> dict:
+        """ Sends a request and returns the answer, reconnecting if needed """
+        reqid = js_request["m2m:rqp"]["rqi"]
+        # One request at a time, otherwise answers could be mixed up
+        with self.lock:
+            for attempt in range(1, self.ATTEMPTS + 1):
+                try:
+                    if self.ws is None:
+                        self.ws = create_connection(
+                            f"ws://{self.adapter_ip}/mca", timeout=self.TIMEOUT
+                        )
+                    self.ws.send(json.dumps(js_request))
+                    result = json.loads(self.ws.recv())
+                    if (
+                        result["m2m:rsp"]["rqi"] != reqid
+                        or result["m2m:rsp"]["to"] != DaikinAltherma.UserAgent
+                    ):
+                        raise ValueError("answer to another request")
+                    return result
+                except (WebSocketException, OSError, ValueError, KeyError) as error:
+                    # Drop the connection: a late answer must not be read as
+                    # the answer to the next request
+                    self._disconnect()
+                    print(f"{self.name}: attempt {attempt} failed: {error!r}", flush=True)
+                    last_error = error
+        raise HeatPumpUnavailable(f"{self.name}: {last_error!r}") from last_error
 
     def _requestValue(self, item: str, output_path: str, payload=None):
         reqid = uuid.uuid4().hex[0:5]
@@ -33,11 +80,12 @@ class DaikinAltherma:
             }
             js_request["m2m:rqp"].update(set_value_params)
         # print(f"Send to ws: {json.dumps(js_request)}")
-        self.ws.send(json.dumps(js_request))
-        result = json.loads(self.ws.recv())
-        assert result["m2m:rsp"]["rqi"] == reqid
-        assert result["m2m:rsp"]["to"] == DaikinAltherma.UserAgent
-        return dpath.util.get(result, output_path)
+        result = self._exchange(js_request)
+        try:
+            return dpath.util.get(result, output_path)
+        except KeyError as error:
+            # The adapter answers but has no value to give
+            raise HeatPumpUnavailable(f"{self.name}: no value for {item}") from error
 
     def _requestValueHP(self, item: str, output_path: str, payload=None):
         return self._requestValue(f"MNAE/{item}", output_path, payload)
